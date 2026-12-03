@@ -135,6 +135,7 @@ VM_WEB: web server started on port 80
 | 「记住：家里 WiFi 密码是 xxx」 | `self.knowledge.create` |
 | 「我上次记的 WiFi 密码是什么」 | `self.knowledge.search` |
 | 「今天还有什么安排」 | `self.query.summary` |
+| 「重新配网 / 换个 WiFi」 | `self.wifi.reconfigure`（进入配网热点，不重启） |
 
 提示：
 
@@ -215,6 +216,7 @@ WiFi                    电量
 | 说「你好小智」没反应 | 未开启唤醒词配置；检查 `CONFIG_USE_AFE_WAKE_WORD=y` 与 `CONFIG_SR_WN_WN9_NIHAOXIAOZHI_TTS=y` |
 | 唤醒后提示激活 | 去 xiaozhi.me 输入屏幕上的激活码 |
 | 文字和头像重叠 | 已通过固定字幕区高度 + 隐藏顶部状态文字修复，请更新固件 |
+| 说「重新配网」后设备重启、没进配网 | 记忆助手网页占用了 80 端口，配网门户启动失败。已修复：进入配网前自动停止网页服务，并提供 `self.wifi.reconfigure` 工具 |
 | SD 卡挂载失败 | 确认 FAT32、卡已插紧；日志会打印 `sdmmc_card_print_info` |
 | 提示 App 分区不足 | 确认 8MB Flash + `partitions/v2/8m.csv`，清理 sdkconfig 后重配 |
 | 中文显示为方框 | 确认 `CONFIG_LANGUAGE_ZH_CN=y` |

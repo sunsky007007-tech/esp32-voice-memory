@@ -32,8 +32,18 @@
 #include "vm_util.h"
 #include "vm_web_server.h"
 #include "voice_memory_boot.h"
+#include "wifi_board.h"
 
 #define TAG "VOICE_MEMORY"
+
+// 小智进入配网模式前会调用该弱符号：此时必须释放 80 端口，
+// 否则配网门户 httpd_start 失败会触发 ESP_ERROR_CHECK 断言重启。
+extern "C" void BoardOnWifiConfigModeEnter() {
+    if (vm::WebServerRunning()) {
+        vm::StopWebServer();
+        ESP_LOGI(TAG, "进入配网模式：已停止网页服务，释放 80 端口");
+    }
+}
 
 namespace {
 
@@ -515,15 +525,20 @@ bool StaReady() {
 void WebServerTask(void* arg) {
     auto* service = static_cast<vm::Service*>(arg);
     while (true) {
-        while (!StaReady()) {
-            vTaskDelay(pdMS_TO_TICKS(1000));
+        // 配网期间 80 端口必须留给小智配网门户，绝不能再抢
+        bool config_mode = static_cast<WifiBoard&>(Board::GetInstance()).IsInWifiConfigMode();
+        if (config_mode) {
+            if (vm::WebServerRunning()) {
+                vm::StopWebServer();
+                ESP_LOGI(TAG, "配网模式中：已停止网页服务");
+            }
+        } else if (!vm::WebServerRunning() && StaReady()) {
+            if (vm::StartWebServer(*service, CONFIG_VM_WEB_PORT)) {
+                ESP_LOGI(TAG, "记忆助手网页已启动（端口 %d）", CONFIG_VM_WEB_PORT);
+            }
         }
-        if (vm::StartWebServer(*service, CONFIG_VM_WEB_PORT)) {
-            break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
-    vTaskDelete(nullptr);
 }
 #endif
 
