@@ -102,6 +102,7 @@ def patch_board_tools(board_path):
         "                EnterWifiConfigMode();\n"
         "                return true;\n"
         "            });\n"
+        "        RegisterWifiSwitchTools();\n"
     )
     if "self.wifi.reconfigure" in text:
         return False

@@ -6,12 +6,14 @@
 #include <esp_netif.h>
 #include <esp_random.h>
 #include <esp_vfs_fat.h>
+#include <esp_wifi.h>
 #include <sdmmc_cmd.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 #include <cstdio>
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
@@ -22,6 +24,8 @@
 #include "device_state.h"
 #include "display.h"
 #include "mcp_server.h"
+#include "ssid_manager.h"
+#include "wifi_manager.h"
 #include "vm_clock.h"
 #include "vm_idea.h"
 #include "vm_json.h"
@@ -51,6 +55,9 @@ namespace {
 vm::PosixStorage g_storage;
 vm::SystemClock g_clock;
 vm::Service* g_service = nullptr;
+
+// 定义在后文，WebServerTask 需要提前引用
+void TrimSavedWifi();
 
 std::string JsonText(cJSON* value) {
     if (value == nullptr) {
@@ -545,6 +552,8 @@ void WebServerTask(void* arg) {
                 }
             }
         }
+        // 保底：任何时候都最多保留 5 个已保存 WiFi
+        TrimSavedWifi();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
@@ -579,7 +588,115 @@ void ReminderTask(void* arg) {
     }
 }
 
+// ---------------- 已保存 WiFi 的语音切换 ----------------
+
+constexpr size_t kMaxSavedWifi = 5;
+
+// 只保留最近保存的 5 个 WiFi（SsidManager 的新条目插在列表头部）
+void TrimSavedWifi() {
+    auto& manager = SsidManager::GetInstance();
+    while (manager.GetSsidList().size() > kMaxSavedWifi) {
+        manager.RemoveSsid((int)manager.GetSsidList().size() - 1);
+    }
+}
+
+std::string SavedWifiNamesText() {
+    std::string names;
+    for (const auto& item : SsidManager::GetInstance().GetSsidList()) {
+        if (!names.empty()) {
+            names += "、";
+        }
+        names += item.ssid;
+    }
+    return names;
+}
+
+ToolResult WifiListTool(const PropertyList& props) {
+    cJSON* list = cJSON_CreateArray();
+    for (const auto& item : SsidManager::GetInstance().GetSsidList()) {
+        cJSON_AddItemToArray(list, cJSON_CreateString(item.ssid.c_str()));
+    }
+    cJSON* wrapper = cJSON_CreateObject();
+    cJSON_AddBoolToObject(wrapper, "ok", true);
+    cJSON_AddItemToObject(wrapper, "networks", list);
+    cJSON_AddNumberToObject(wrapper, "count", cJSON_GetArraySize(list));
+    std::string text = vm::PrintJson(wrapper);
+    cJSON_Delete(wrapper);
+    return text;
+}
+
+ToolResult WifiSwitchTool(const PropertyList& props) {
+    std::string wanted = vm::Trim(props["ssid"].value<std::string>());
+    if (wanted.empty()) {
+        return std::unexpected("请提供要切换的 WiFi 名称");
+    }
+
+    auto& manager = SsidManager::GetInstance();
+    const auto& list = manager.GetSsidList();
+    int index = -1;
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (list[i].ssid == wanted) {
+            index = (int)i;
+            break;
+        }
+    }
+    if (index < 0) {
+        for (size_t i = 0; i < list.size(); ++i) {
+            if (vm::ContainsNoCase(list[i].ssid, wanted) ||
+                vm::ContainsNoCase(wanted, list[i].ssid)) {
+                index = (int)i;
+                break;
+            }
+        }
+    }
+    if (index < 0) {
+        return std::unexpected("没有保存过这个 WiFi：" + wanted + "。已保存的网络：" +
+                               SavedWifiNamesText());
+    }
+
+    std::string ssid = list[index].ssid;
+    std::string password = list[index].password;
+    manager.SetDefaultSsid(index);  // 目标网络提到首位，下次开机优先尝试
+
+    wifi_config_t config = {};
+    std::strncpy(reinterpret_cast<char*>(config.sta.ssid), ssid.c_str(),
+                 sizeof(config.sta.ssid) - 1);
+    std::strncpy(reinterpret_cast<char*>(config.sta.password), password.c_str(),
+                 sizeof(config.sta.password) - 1);
+
+    if (WifiManager::GetInstance().IsConfigMode()) {
+        WifiManager::GetInstance().StopConfigAp();
+    }
+    esp_wifi_disconnect();
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &config);
+    if (err != ESP_OK) {
+        return std::unexpected(std::string("设置 WiFi 失败: ") + esp_err_to_name(err));
+    }
+    err = esp_wifi_connect();
+    if (err != ESP_OK && err != ESP_ERR_WIFI_CONN) {
+        return std::unexpected(std::string("连接失败: ") + esp_err_to_name(err));
+    }
+    ESP_LOGI(TAG, "语音切换 WiFi: %s", ssid.c_str());
+    return "正在切换到 WiFi: " + ssid + "，请稍候";
+}
+
 }  // namespace
+
+void RegisterWifiSwitchTools() {
+    TrimSavedWifi();
+    auto& mcp = McpServer::GetInstance();
+    mcp.AddTool(
+        "self.wifi.list",
+        "List Wi-Fi networks saved on this device (at most 5). Use when the user asks which "
+        "Wi-Fi networks are remembered or wants to pick one to switch to.",
+        PropertyList(), WifiListTool);
+    mcp.AddTool(
+        "self.wifi.switch",
+        "Switch to a previously saved Wi-Fi network. Use when the user says 'switch to Wi-Fi XXX' "
+        "or asks to change the current Wi-Fi. Only networks configured before can be used; call "
+        "self.wifi.list first if the name is unclear.",
+        PropertyList({Property("ssid", kPropertyTypeString)}), WifiSwitchTool);
+}
 
 void StartVoiceMemoryAssistant() {
     static bool started = false;

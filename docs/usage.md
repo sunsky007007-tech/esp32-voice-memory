@@ -122,6 +122,15 @@ VM_WEB: web server started on port 80
 
 > 不绑定也能用网页管理数据，只是不能语音对话。
 
+### 已保存的 WiFi
+
+设备最多保留 **5 个**配网成功过的 WiFi（新的在前，超出自动删除最旧的）。之后可以直接语音切换：
+
+- 「切换到 WiFi iPhone sunsky」→ 调用 `self.wifi.switch`
+- 「你都记得哪些 WiFi」→ 调用 `self.wifi.list`
+- 目标网络必须在之前配网时保存过；未保存会提示可选网络列表
+- 切换成功后设备自动重新连接并恢复网页/对话服务
+
 ## 6. 语音使用示例
 
 | 你说 | 工具调用 |
@@ -136,6 +145,8 @@ VM_WEB: web server started on port 80
 | 「我上次记的 WiFi 密码是什么」 | `self.knowledge.search` |
 | 「今天还有什么安排」 | `self.query.summary` |
 | 「重新配网 / 换个 WiFi」 | `self.wifi.reconfigure`（进入配网热点，不重启） |
+| 「切换到 WiFi iPhone sunsky」 | `self.wifi.switch`（在已保存网络中切换） |
+| 「你记得哪些 WiFi」 | `self.wifi.list` |
 
 提示：
 
