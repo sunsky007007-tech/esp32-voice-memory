@@ -112,6 +112,37 @@ def patch_board_tools(board_path):
     return True
 
 
+def patch_power_key(board_path):
+    """开机保护：开机 6 秒内忽略 PWR 长按，避免按住电源键开机后立刻关机。"""
+    text = read(board_path)
+    if "PWR 开机保护" in text:
+        return False
+
+    old = (
+        "        pwr_button_.OnLongPress([this]() {\n"
+        '            GetDisplay()->SetChatMessage("system", "OFF");\n'
+    )
+    new = (
+        "        pwr_button_.OnLongPress([this]() {\n"
+        "            // PWR 开机保护：开机后 6 秒内忽略长按，避免\"按住电源键开机\"又立刻触发关机\n"
+        "            if (xTaskGetTickCount() < pdMS_TO_TICKS(6000)) {\n"
+        "                return;\n"
+        "            }\n"
+        '            GetDisplay()->SetChatMessage("system", "OFF");\n'
+    )
+    if old not in text:
+        die("板级 PWR 长按逻辑与预期不符")
+    if "#include <freertos/FreeRTOS.h>" not in text:
+        anchor = "#include <stdio.h>\n"
+        text = text.replace(
+            anchor,
+            anchor + "#include <freertos/FreeRTOS.h>\n#include <freertos/task.h>\n",
+            1,
+        )
+    write(board_path, text.replace(old, new, 1))
+    return True
+
+
 def patch_wifi_board(path):
     """在进入配网前回调弱符号，让扩展服务释放 80 端口。"""
     text = read(path)
@@ -227,6 +258,9 @@ def main():
         print("[4/5] 已补充 self.wifi.reconfigure 语音配网工具")
     else:
         print("[4/5] 配网工具已存在，跳过")
+
+    if patch_power_key(board_path):
+        print("     已加入 PWR 开机保护（开机 6 秒内忽略长按）")
 
     if patch_wifi_board(os.path.join(xiaozhi, "main", "boards", "common", "wifi_board.cc")):
         print("[5/5] 已在进入配网前释放 80 端口（wifi_board 钩子）")
