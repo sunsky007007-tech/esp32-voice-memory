@@ -85,7 +85,7 @@ idf.py menuconfig
 
 `menuconfig` 里确认：
 
-- `Component config → Voice Memory Assistant`：SD 引脚（CLK=39、CMD=41、D0=40）、Web 端口 80、提醒提前 5 分钟
+- `Component config → Voice Memory Assistant`：SD 引脚（CLK=39、CMD=41、D0=40）、Web 端口 80、mDNS 域名（默认 `xiaozhi`）、提醒提前 5 分钟
 - `Partition Table` 使用 `partitions/v2/8m.csv`
 
 ### 4.2 编译与烧录
@@ -147,8 +147,13 @@ VM_WEB: web server started on port 80
 设备联网后，在同一 WiFi 下打开：
 
 ```
-http://<设备IP>/
+http://xiaozhi.local/          # 固定域名（推荐，与 IP 无关）
+http://<设备IP>/               # 备用
 ```
+
+设备会通过 mDNS 广播固定域名，换网络、IP 变化都不影响访问。域名可在 menuconfig 的 `VM_MDNS_HOSTNAME` 修改（默认 `xiaozhi`）。
+
+> 部分 Android 浏览器不支持 `.local` 域名，此时仍可用 IP；建议在路由器上给设备 MAC 做 DHCP 保留，IP 也会固定。
 
 设备 IP 可从串口日志或路由器后台查看（例如 `192.168.3.180`）。
 
@@ -211,7 +216,7 @@ WiFi                    电量
 
 | 现象 | 原因 / 解决 |
 |---|---|
-| 网页打不开 | 设备未联网或 IP 变了；看串口日志中的 IP，确认手机/电脑在同一 WiFi |
+| 网页打不开 | 设备未联网或 IP 变了；优先试固定域名 `http://xiaozhi.local/`，再看串口日志中的 IP |
 | 打开网页设备重启 | 旧版本 httpd 栈 8KB 溢出，已修（现为 16KB），请更新固件 |
 | 说「你好小智」没反应 | 未开启唤醒词配置；检查 `CONFIG_USE_AFE_WAKE_WORD=y` 与 `CONFIG_SR_WN_WN9_NIHAOXIAOZHI_TTS=y` |
 | 唤醒后提示激活 | 去 xiaozhi.me 输入屏幕上的激活码 |

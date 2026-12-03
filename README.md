@@ -82,7 +82,7 @@ idf.py -p /dev/cu.usbmodem* flash monitor
 
 ## 网页管理
 
-设备联网后，同一 WiFi 下打开 `http://<设备IP>/`：
+设备联网后，同一 WiFi 下打开 **http://xiaozhi.local/**（mDNS 固定域名，与 IP 无关）：
 
 - 概览：今日统计与近期日程
 - 日历：按月查看待办

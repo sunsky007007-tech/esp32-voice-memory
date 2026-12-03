@@ -20,6 +20,10 @@ menu "Voice Memory Assistant"
         int "Web server port"
         default 80
 
+    config VM_MDNS_HOSTNAME
+        string "mDNS host name (access via http://<name>.local/)"
+        default "xiaozhi"
+
     config VM_ENABLE_WEB
         bool "Enable web management server"
         default y

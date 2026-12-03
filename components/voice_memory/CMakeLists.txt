@@ -11,10 +11,12 @@ idf_component_register(
         "src/vm_service.cpp"
         "idf/vm_clock.cpp"
         "idf/vm_web_server.cpp"
+        "idf/vm_mdns.cpp"
     INCLUDE_DIRS "include"
     EMBED_FILES "web/index.html"
     REQUIRES
         espressif__cjson
+        espressif__mdns
         esp_http_server
         fatfs
         esp_driver_sdmmc

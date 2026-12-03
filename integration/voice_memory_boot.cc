@@ -26,6 +26,7 @@
 #include "vm_idea.h"
 #include "vm_json.h"
 #include "vm_knowledge.h"
+#include "vm_mdns.h"
 #include "vm_service.h"
 #include "vm_storage.h"
 #include "vm_todo.h"
@@ -524,6 +525,7 @@ bool StaReady() {
 
 void WebServerTask(void* arg) {
     auto* service = static_cast<vm::Service*>(arg);
+    bool mdns_started = false;
     while (true) {
         // 配网期间 80 端口必须留给小智配网门户，绝不能再抢
         bool config_mode = static_cast<WifiBoard&>(Board::GetInstance()).IsInWifiConfigMode();
@@ -532,9 +534,15 @@ void WebServerTask(void* arg) {
                 vm::StopWebServer();
                 ESP_LOGI(TAG, "配网模式中：已停止网页服务");
             }
-        } else if (!vm::WebServerRunning() && StaReady()) {
-            if (vm::StartWebServer(*service, CONFIG_VM_WEB_PORT)) {
-                ESP_LOGI(TAG, "记忆助手网页已启动（端口 %d）", CONFIG_VM_WEB_PORT);
+        } else if (StaReady()) {
+            // 固定域名访问：http://xiaozhi.local/ ，与网络分配的 IP 无关
+            if (!mdns_started) {
+                mdns_started = vm::StartMdns(CONFIG_VM_MDNS_HOSTNAME, CONFIG_VM_WEB_PORT);
+            }
+            if (!vm::WebServerRunning()) {
+                if (vm::StartWebServer(*service, CONFIG_VM_WEB_PORT)) {
+                    ESP_LOGI(TAG, "记忆助手网页已启动（端口 %d）", CONFIG_VM_WEB_PORT);
+                }
             }
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
