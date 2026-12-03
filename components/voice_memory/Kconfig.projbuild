@@ -1,0 +1,35 @@
+menu "Voice Memory Assistant"
+
+    config VM_MOUNT_POINT
+        string "SD card mount point"
+        default "/sdcard"
+
+    config VM_SD_CLK_GPIO
+        int "SD card CLK GPIO"
+        default 39
+
+    config VM_SD_CMD_GPIO
+        int "SD card CMD GPIO"
+        default 41
+
+    config VM_SD_D0_GPIO
+        int "SD card D0 GPIO"
+        default 40
+
+    config VM_WEB_PORT
+        int "Web server port"
+        default 80
+
+    config VM_ENABLE_WEB
+        bool "Enable web management server"
+        default y
+
+    config VM_ENABLE_EPAPER
+        bool "Show status card on e-paper while idle"
+        default y
+
+    config VM_REMINDER_MINUTES
+        int "Show a reminder this many minutes before a todo"
+        default 5
+
+endmenu
